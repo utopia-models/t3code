@@ -9800,13 +9800,13 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               return runRuntimeCallbackAtGeneration(
                 handlerGeneration,
                 Effect.andThen(
+                  flavor.onSessionEvent?.(event, input.runtimePolicy.cwd ?? process.cwd()) ??
+                    Effect.void,
                   event._tag === "ConfigOptionsUpdated"
                     ? refreshModelSwitchCapability
                     : event._tag === "AvailableCommandsUpdated"
                       ? refreshNativeGoalCapability
                       : Effect.void,
-                  flavor.onSessionEvent?.(event, input.runtimePolicy.cwd ?? process.cwd()) ??
-                    Effect.void,
                 ),
               ).pipe(Effect.asVoid);
             }),

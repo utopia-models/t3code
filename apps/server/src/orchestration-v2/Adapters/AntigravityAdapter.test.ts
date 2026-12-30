@@ -792,7 +792,6 @@ describe("AntigravityAdapter compaction", () => {
         );
 
         advertisedGoalSupport = !nativeGoals;
-        yield* Ref.set(goalSupport, advertisedGoalSupport);
         yield* capturedController!.emitAvailableCommands([
           { name: "status", description: "status command" },
         ]);
