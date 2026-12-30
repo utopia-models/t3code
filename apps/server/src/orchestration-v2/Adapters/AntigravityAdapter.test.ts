@@ -698,6 +698,7 @@ describe("AntigravityAdapter compaction", () => {
           readonly cwd: string;
         } | null>(null);
         const commandNames = compact ? ["compact"] : ["plan", "logout"];
+        let advertisedGoalSupport = nativeGoals;
         let capturedController: FakeAcpRuntimeController | undefined;
 
         const adapter = yield* makeAntigravityAdapter({
@@ -711,7 +712,7 @@ describe("AntigravityAdapter compaction", () => {
           onSessionEvent: (event, cwd) =>
             event._tag === "AvailableCommandsUpdated"
               ? Deferred.await(consumeStartup).pipe(
-                  Effect.andThen(Ref.set(goalSupport, nativeGoals)),
+                  Effect.andThen(Ref.set(goalSupport, advertisedGoalSupport)),
                   Effect.andThen(
                     Ref.set(workspaceCommands, {
                       names: event.availableCommands.map((c) => c.name),
@@ -789,6 +790,18 @@ describe("AntigravityAdapter compaction", () => {
             .flatMap((e) => (e.providerThread.goal !== undefined ? [e.providerThread.goal] : [])),
           nativeGoals ? [{ objective: "Count to 3", status: "active" }, null] : [],
         );
+
+        advertisedGoalSupport = !nativeGoals;
+        yield* Ref.set(goalSupport, advertisedGoalSupport);
+        yield* capturedController!.emitAvailableCommands([
+          { name: "status", description: "status command" },
+        ]);
+        const updated = yield* harness.awaitEventOf(
+          "provider_session.updated",
+          (event) =>
+            event.providerSession.capabilities.turns.supportsNativeGoals === advertisedGoalSupport,
+        );
+        assert.equal(updated.providerSession.capabilities.turns.supportsNativeGoals, !nativeGoals);
       }).pipe(Effect.provide(layerSession)),
   );
 });
