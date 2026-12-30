@@ -1,8 +1,10 @@
+import { describe, expect, it } from "@effect/vitest";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { makeAcpContractDriver } from "@t3tools/provider-acp/testing";
 import * as AdapterContract from "@t3tools/provider-testing/adapterContract";
 import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
@@ -10,7 +12,11 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { AcpRegistrySettings } from "../settings.ts";
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
-import { ACP_REGISTRY_PROVIDER, makeAcpRegistryAdapter } from "./adapter.ts";
+import {
+  ACP_REGISTRY_PROVIDER,
+  acpRegistrySupportsNativeGoals,
+  makeAcpRegistryAdapter,
+} from "./adapter.ts";
 
 const FIXTURE_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({
   enabled: true,
@@ -45,4 +51,18 @@ AdapterContract.suite("AcpRegistryAdapter", {
       }),
   }),
   layer: acpRegistryLayer,
+});
+
+describe("AcpRegistryAdapter goals", () => {
+  it("follows the agent's advertised native goal command", () => {
+    expect(acpRegistrySupportsNativeGoals(Option.none())).toBe(false);
+    expect(
+      acpRegistrySupportsNativeGoals(
+        Option.some({ slashCommands: [{ name: "goal" }], skills: [] }),
+      ),
+    ).toBe(true);
+    expect(acpRegistrySupportsNativeGoals(Option.some({ slashCommands: [], skills: [] }))).toBe(
+      false,
+    );
+  });
 });
