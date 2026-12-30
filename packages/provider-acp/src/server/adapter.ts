@@ -9661,6 +9661,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   return updated;
                 });
                 yield* flavor.onAvailableCommandsUpdate?.(advertisedCommands) ?? Effect.void;
+                yield* refreshNativeGoalCapability;
               }
               if (
                 notification.update.sessionUpdate === "config_option_update" &&
