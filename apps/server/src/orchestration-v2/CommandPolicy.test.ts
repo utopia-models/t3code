@@ -12,7 +12,7 @@ import type {
   OrchestrationV2ProviderCapabilities,
   OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts/orchestrationV2";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 
 import { ClaudeProviderCapabilities } from "./Adapters/ClaudeAdapter.ts";
@@ -65,6 +65,28 @@ function dispatchProjection(
         : [{ runAttemptId: activeAttemptId, status: "running" }],
   } as unknown as OrchestrationV2ThreadProjection;
 }
+
+it.each([
+  { driver: "acpRegistry", advertised: false, expected: false },
+  { driver: "acpRegistry", advertised: true, expected: true },
+  { driver: "opencode", advertised: true, expected: true },
+  { driver: "antigravity", advertised: false, expected: false },
+  { driver: "codex", advertised: false, expected: true },
+  { driver: "claudeAgent", advertised: false, expected: true },
+  { driver: "cursor", advertised: true, expected: false },
+] as const)(
+  "routes $driver native goals when advertised=$advertised: $expected",
+  ({ driver, advertised, expected }) => {
+    const current = capabilities((base) => ({
+      ...base,
+      turns: { ...base.turns, supportsNativeGoals: advertised },
+    }));
+    assert.equal(
+      CommandPolicy.driverRunsNativeGoals(ProviderDriverKind.make(driver), current),
+      expected,
+    );
+  },
+);
 
 it("resolves automatic message delivery from authoritative provider capabilities", () => {
   assert.deepEqual(

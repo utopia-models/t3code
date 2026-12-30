@@ -9,7 +9,7 @@ import {
   OrchestrationV2ProviderCapabilities,
   OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts/orchestrationV2";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderInstanceId, type ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { latestExecutedRun } from "@t3tools/shared/orchestrationV2ThreadError";
@@ -88,6 +88,15 @@ export function isNativeMaintenanceCommand(message: {
     message.attachments.length === 0 &&
     ["/compact", "/logout"].includes(message.text.trim().toLowerCase())
   );
+}
+
+export function driverRunsNativeGoals(
+  driver: ProviderDriverKind,
+  capabilities?: OrchestrationV2ProviderCapabilities,
+): boolean {
+  if (driver === "codex" || driver === "claudeAgent") return true;
+  if (driver !== "opencode" && driver !== "antigravity" && driver !== "acpRegistry") return false;
+  return capabilities?.turns.supportsNativeGoals === true;
 }
 
 /**

@@ -47,6 +47,7 @@ import {
   normalizeAcpRegistryCommands,
   normalizeAcpRegistryLiveConfiguration,
   normalizeAcpRegistryWebUrl,
+  type AcpRegistryAvailableCommands,
 } from "./probe.ts";
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
 import * as AcpRegistryRuntimeCoordinator from "./AcpRegistryRuntimeCoordinator.ts";
@@ -135,6 +136,16 @@ export function registerMistralVibeAcpExtensions(context: AcpAdapterExtensionCon
         }),
       }),
   );
+}
+
+export function acpRegistrySupportsNativeGoals(
+  commands: Option.Option<AcpRegistryAvailableCommands>,
+): boolean {
+  return Option.match(commands, {
+    onNone: () => false,
+    onSome: ({ slashCommands }) =>
+      slashCommands.some((command) => command.name.toLowerCase() === "goal"),
+  });
 }
 
 export function acpRegistryPromptFailure(agentId: string, cause: unknown) {
@@ -362,6 +373,9 @@ export const makeAcpRegistryAdapter = Effect.fn("makeAcpRegistryAdapter")(functi
     ...(runtimeCoordinator === undefined
       ? {}
       : {
+          supportsNativeGoals: runtimeCoordinator
+            .getAvailableCommands(options.instanceId)
+            .pipe(Effect.map(acpRegistrySupportsNativeGoals)),
           onAvailableCommandsUpdate: (commands) =>
             runtimeCoordinator.publishAvailableCommands(
               options.instanceId,

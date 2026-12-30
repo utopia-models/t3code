@@ -189,6 +189,7 @@ import { CheckpointServiceV2 } from "./CheckpointService.ts";
 import {
   CanRememberProjectApproval,
   CommandPolicyV2,
+  driverRunsNativeGoals,
   followUpOwnerRun,
   goalCommandStopsActiveRun,
   isActiveRun,
@@ -2265,11 +2266,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   ) {
     const adapter = yield* providerAdapters.get(providerInstanceId).pipe(mapDispatchError(command));
     const { driver } = adapter;
-    if (driver === "opencode" || driver === "antigravity") {
+    if (driver === "opencode" || driver === "antigravity" || driver === "acpRegistry") {
       const capabilities = yield* adapter.getCapabilities().pipe(mapDispatchError(command));
-      return capabilities.turns.supportsNativeGoals === true ? driver : undefined;
+      return driverRunsNativeGoals(driver, capabilities) ? driver : undefined;
     }
-    return driver === "codex" || driver === "claudeAgent" ? driver : undefined;
+    return driverRunsNativeGoals(driver) ? driver : undefined;
   });
 
   /** Unsupported goal controls can become new objectives in native providers. */

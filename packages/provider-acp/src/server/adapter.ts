@@ -4124,6 +4124,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           }
         });
         let refreshModelSwitchCapability: Effect.Effect<void> = Effect.void;
+        let refreshNativeGoalCapability: Effect.Effect<void> = Effect.void;
         let reportStartupPhase: (phase: string | undefined) => Effect.Effect<void> = () =>
           Effect.void;
         let reportRuntimeGone: Effect.Effect<void> = Effect.void;
@@ -9660,6 +9661,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   return updated;
                 });
                 yield* flavor.onAvailableCommandsUpdate?.(advertisedCommands) ?? Effect.void;
+                yield* refreshNativeGoalCapability;
               }
               if (
                 notification.update.sessionUpdate === "config_option_update" &&
@@ -9799,11 +9801,13 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               return runRuntimeCallbackAtGeneration(
                 handlerGeneration,
                 Effect.andThen(
-                  event._tag === "ConfigOptionsUpdated"
-                    ? refreshModelSwitchCapability
-                    : Effect.void,
                   flavor.onSessionEvent?.(event, input.runtimePolicy.cwd ?? process.cwd()) ??
                     Effect.void,
+                  event._tag === "ConfigOptionsUpdated"
+                    ? refreshModelSwitchCapability
+                    : event._tag === "AvailableCommandsUpdated"
+                      ? refreshNativeGoalCapability
+                      : Effect.void,
                 ),
               ).pipe(Effect.asVoid);
             }),
@@ -11017,6 +11021,21 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           updatedAt: createdAt,
           lastError: null,
         };
+        refreshNativeGoalCapability = Effect.gen(function* () {
+          if (flavor.supportsNativeGoals === undefined) return;
+          const supportsNativeGoals = yield* flavor.supportsNativeGoals;
+          if (providerSession.capabilities.turns.supportsNativeGoals === supportsNativeGoals)
+            return;
+          providerSession = {
+            ...providerSession,
+            capabilities: {
+              ...providerSession.capabilities,
+              turns: { ...providerSession.capabilities.turns, supportsNativeGoals },
+            },
+            updatedAt: yield* DateTime.now,
+          };
+          yield* emitProviderEvent({ type: "provider_session.updated", driver, providerSession });
+        });
         // Config options can first offer a model after setup, in a later
         // `config_option_update`. Upgrade-only: a partial update after that
         // must not revoke the switch mid-session.
