@@ -32,7 +32,7 @@ const isQuestion = Schema.is(
   }),
 );
 const isCompanion = Schema.is(
-  Schema.Struct({ type: Schema.Literal("string"), title: Schema.Literal("Other (type your own)") }),
+  Schema.Struct({ type: Schema.Literal("string"), title: Schema.Literal("Other") }),
 );
 
 /** Kimi 2.12 puts every question in the form message and leaves each field's description empty. */

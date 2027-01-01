@@ -84,7 +84,7 @@ const question = (title: string) => ({
   description: "",
   oneOf: [choice("First (Recommended)"), choice("Second"), choice("Third")],
 });
-const companion = { type: "string", title: "Other (type your own)" };
+const companion = { type: "string", title: "Other" };
 const kimiForm = {
   elicitationId: "question_74eba040-d5da-4851-8ef1-ef16580825af",
   sessionId: "session",
