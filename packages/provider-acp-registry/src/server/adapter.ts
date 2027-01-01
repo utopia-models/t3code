@@ -7,7 +7,7 @@ import {
   rewriteDevinSkillMentions,
 } from "./devinAcp.ts";
 import { extractDroidElicitationForm } from "./droidAcp.ts";
-import { makeKimiPromptOutcomeWatch } from "./kimiAcp.ts";
+import { extractKimiElicitationForm, makeKimiPromptOutcomeWatch } from "./kimiAcp.ts";
 import { extractOmpElicitationForm } from "./ompAcp.ts";
 import { extractOpenCodeElicitationForm } from "./opencodeAcp.ts";
 import { extractAcpSubagentSessionEvent } from "./subagentSessions.ts";
@@ -303,13 +303,15 @@ export const makeAcpRegistryAdapter = Effect.fn("makeAcpRegistryAdapter")(functi
     ...(isAntigravityCli ? { wakeOnDetachedRequest: true, replyEndsWithUsageUpdate: true } : {}),
     promptFailure: (cause) =>
       acpRegistryPromptFailure(isVibe ? "mistral-vibe" : registryAgentId, cause),
-    ...(isDroid
-      ? { extractElicitationForm: extractDroidElicitationForm }
-      : isOmp
-        ? { extractElicitationForm: extractOmpElicitationForm }
-        : isOpenCode
-          ? { extractElicitationForm: extractOpenCodeElicitationForm }
-          : {}),
+    ...(isKimi
+      ? { extractElicitationForm: extractKimiElicitationForm }
+      : isDroid
+        ? { extractElicitationForm: extractDroidElicitationForm }
+        : isOmp
+          ? { extractElicitationForm: extractOmpElicitationForm }
+          : isOpenCode
+            ? { extractElicitationForm: extractOpenCodeElicitationForm }
+            : {}),
     ...(watchKimiPromptOutcome === undefined
       ? {}
       : {

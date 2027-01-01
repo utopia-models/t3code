@@ -7,7 +7,7 @@ import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as TestClock from "effect/testing/TestClock";
 
-import { makeKimiPromptOutcomeWatch } from "./kimiAcp.ts";
+import { extractKimiElicitationForm, makeKimiPromptOutcomeWatch } from "./kimiAcp.ts";
 
 const SESSION_ID = "session_06abd65a-ab8c-4f7a-a504-9b105fc7cd0d";
 const endTurn = { stopReason: "end_turn" } as const;
@@ -73,6 +73,81 @@ it.layer(NodeServices.layer)("makeKimiPromptOutcomeWatch", (it) => {
         code: "provider.overloaded",
         retryable: true,
       });
+    }),
+  );
+});
+
+const choice = (label: string) => ({ const: label, title: label, description: label });
+const question = (title: string) => ({
+  type: "string",
+  title,
+  description: "",
+  oneOf: [choice("First (Recommended)"), choice("Second"), choice("Third")],
+});
+const companion = { type: "string", title: "Other" };
+const kimiForm = {
+  elicitationId: "question_74eba040-d5da-4851-8ef1-ef16580825af",
+  sessionId: "session",
+  mode: "form",
+  message: [
+    "How should Chiron report work to you?",
+    "What may Chiron do without asking first?",
+    "Which ACP Registry problem should the swarm inspect first?",
+    "What is the top outcome you want today?",
+  ].join("\n"),
+  requestedSchema: {
+    type: "object",
+    properties: {
+      q0: question("Reporting"),
+      q0_other: companion,
+      q1: question("Autonomy"),
+      q1_other: companion,
+      q2: question("ACP"),
+      q2_other: companion,
+      q3: question("Priority"),
+      q3_other: companion,
+    },
+  },
+} as const;
+
+it("keeps Kimi's four question texts with their own choices and answers", () => {
+  const form = extractKimiElicitationForm(kimiForm);
+  assert.isDefined(form);
+  assert.deepStrictEqual(
+    form.questions.map((question) => [question.header, question.question]),
+    [
+      ["Reporting", "How should Chiron report work to you?"],
+      ["Autonomy", "What may Chiron do without asking first?"],
+      ["ACP", "Which ACP Registry problem should the swarm inspect first?"],
+      ["Priority", "What is the top outcome you want today?"],
+    ],
+  );
+  assert.deepStrictEqual(
+    form.respond({ q0: "First (Recommended)", q1: "Full access", q3: "Third" }),
+    {
+      action: "accept",
+      content: { q0: "First (Recommended)", q1_other: "Full access", q3: "Third" },
+    },
+  );
+});
+
+it("leaves a different or multiline Kimi form to the generic reader", () => {
+  assert.isUndefined(
+    extractKimiElicitationForm({
+      ...kimiForm,
+      message: "One question\nwith a line break\nThird line\nFourth line\nFifth line",
+    }),
+  );
+  assert.isUndefined(
+    extractKimiElicitationForm({
+      ...kimiForm,
+      requestedSchema: {
+        ...kimiForm.requestedSchema,
+        properties: {
+          ...kimiForm.requestedSchema.properties,
+          q2: { ...question("ACP"), description: "Its own question" },
+        },
+      },
     }),
   );
 });
