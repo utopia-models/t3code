@@ -1,4 +1,9 @@
-import type { OrchestrationV2ProviderFailure } from "@t3tools/contracts/orchestrationV2";
+import type {
+  OrchestrationV2ProviderFailure,
+  OrchestrationV2UserInputQuestion,
+} from "@t3tools/contracts/orchestrationV2";
+import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import type { AcpAdapterFlavor } from "@t3tools/provider-acp/server/adapter";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { directoryCandidateNames } from "@t3tools/shared/directoryEntries";
@@ -9,6 +14,74 @@ import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import type * as EffectAcpSchema from "effect-acp/compat";
+
+const isForm = Schema.is(
+  Schema.Struct({ properties: Schema.Record(Schema.String, Schema.Unknown) }),
+);
+const choice = Schema.Struct({
+  const: TrimmedNonEmptyString,
+  title: TrimmedNonEmptyString,
+  description: Schema.optional(Schema.String),
+});
+const isQuestion = Schema.is(
+  Schema.Struct({
+    title: TrimmedNonEmptyString,
+    description: Schema.optional(Schema.String),
+    type: Schema.Literal("string"),
+    oneOf: Schema.Array(choice),
+  }),
+);
+const isCompanion = Schema.is(
+  Schema.Struct({ type: Schema.Literal("string"), title: Schema.Literal("Other (type your own)") }),
+);
+
+/** Kimi 2.12 puts every question in the form message and leaves each field's description empty. */
+export const extractKimiElicitationForm: NonNullable<AcpAdapterFlavor["extractElicitationForm"]> = (
+  request,
+) => {
+  if (request.mode !== "form" || !isForm(request.requestedSchema)) return undefined;
+  const { properties } = request.requestedSchema;
+  const lines = request.message.split("\n");
+  const questions: OrchestrationV2UserInputQuestion[] = [];
+  for (const [index, line] of lines.entries()) {
+    const id = `q${index}`;
+    const field = properties[id];
+    if (!isQuestion(field) || !isCompanion(properties[`${id}_other`])) return undefined;
+    if (field.description?.trim() || line.trim().length === 0 || field.oneOf.length === 0) {
+      return undefined;
+    }
+    questions.push({
+      id,
+      header: field.title,
+      question: line,
+      options: field.oneOf.map((option) => ({
+        label: option.title,
+        value: option.const,
+        description: option.description?.trim() || option.title,
+      })),
+    });
+  }
+  if (questions.length === 0 || Object.keys(properties).length !== questions.length * 2) {
+    return undefined;
+  }
+  return {
+    questions,
+    respond: (answers) => {
+      const content: Record<string, string> = {};
+      for (const question of questions) {
+        const answer = Object.hasOwn(answers, question.id) ? answers[question.id] : undefined;
+        if (answer === undefined) continue;
+        if (typeof answer !== "string" || !answer.trim()) return { action: "cancel" };
+        if (question.options.some((option) => option.value === answer)) {
+          content[question.id] = answer;
+        } else {
+          content[`${question.id}_other`] = answer;
+        }
+      }
+      return { action: "accept", content };
+    },
+  };
+};
 
 const NATIVE_SESSION_ID = /^[\w-]+$/;
 const READ_CHUNK_BYTES = 65_536;
